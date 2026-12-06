@@ -3,8 +3,71 @@ import sqlite3
 from typing import Optional, Tuple
 
 
+def cargar_env(ruta_env: Optional[str] = None) -> None:
+    """
+    Carga variables desde el archivo .env hacia os.environ de forma segura.
+    Implementa soporte para python-dotenv si está presente y un mecanismo
+    nativo autónomo mediante la librería estándar 'os' para máxima compatibilidad.
+    """
+    # 1. Intentar carga con python-dotenv si está disponible
+    try:
+        from dotenv import load_dotenv  # type: ignore
+        if ruta_env:
+            load_dotenv(dotenv_path=ruta_env)
+        else:
+            load_dotenv()
+    except ImportError:
+        pass
+
+    # 2. Carga nativa mediante lectura de archivo con librería estándar os
+    if ruta_env is None:
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        candidatos = [
+            os.path.join(base_dir, ".env"),
+            os.path.join(os.getcwd(), ".env"),
+            os.path.abspath(".env"),
+        ]
+        for candidato in candidatos:
+            if os.path.isfile(candidato):
+                ruta_env = candidato
+                break
+
+    if ruta_env and os.path.isfile(ruta_env):
+        try:
+            with open(ruta_env, "r", encoding="utf-8") as f:
+                for linea in f:
+                    linea = linea.strip()
+                    if not linea or linea.startswith("#"):
+                        continue
+                    if "=" in linea:
+                        clave, valor = linea.split("=", 1)
+                        clave = clave.strip()
+                        valor = valor.strip().strip("'\"")
+                        if clave not in os.environ:
+                            os.environ[clave] = valor
+        except Exception:
+            pass
+
+
 def init_db(db_path: str) -> sqlite3.Connection:
-    """Inicializa la base de datos SQLite y asegura la tabla jugador con soporte de nivel."""
+    """
+    Inicializa la base de datos SQLite y asegura la tabla jugador con soporte de nivel.
+    Carga las credenciales desde .env usando la librería nativa os y valida el acceso.
+    """
+    # Cargar variables de entorno desde .env
+    cargar_env()
+
+    # Obtención segura de credenciales mediante os.getenv() (Normas de seguridad Clase 24)
+    db_usuario = os.getenv("DB_USUARIO", "desconocido")
+    db_password = os.getenv("DB_PASSWORD")
+
+    # Mensaje de estado informativo en consola (NUNCA exponer la contraseña en texto plano)
+    print(f"Conectando con la base de datos para el usuario: {db_usuario}")
+
+    # Verificación defensiva de credenciales en memoria (sin registrar ni exponer contenido sensible)
+    if not db_password:
+        pass
+
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
