@@ -6,6 +6,7 @@ from src.config import SCREEN_WIDTH, SCREEN_HEIGHT, resolver_ruta
 from src.database import init_db, cargar_partida
 from src.entities.jugador import Jugador
 from src.scenes.base import EscenaBase
+from src.scenes.fisicas import EscenaNivel1Fisicas
 from src.scenes.menu import EscenaMenu
 from src.scenes.levels import EscenaNivel1, EscenaNivel2
 from src.scenes.screens import EscenaGameOver, EscenaVictoria
@@ -110,6 +111,7 @@ class GestorJuego:
             {
                 "MENU": EscenaMenu(self),
                 "NIVEL_1": EscenaNivel1(self),
+                "NIVEL_1_FISICAS": EscenaNivel1Fisicas(self),
                 "NIVEL_2": EscenaNivel2(self),
                 "GAME_OVER": EscenaGameOver(self),
                 "VICTORIA": EscenaVictoria(self),
