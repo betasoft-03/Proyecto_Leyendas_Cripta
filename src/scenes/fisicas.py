@@ -38,12 +38,14 @@ class EscenaNivel1Fisicas(EscenaBase):
 
     def reiniciar(self) -> None:
         self.jugador = JugadorFisico(*self.INICIO)
-        self.enemigo = EnemigoFisico(285.0, self.suelo.top - EnemigoFisico.TAMANO[1])
+        self.enemigo = EnemigoFisico(
+            285.0, self.suelo.top - EnemigoFisico.TAMANO[1], self.jugador
+        )
 
     def al_entrar(self, **datos: Any) -> None:
         super().al_entrar(**datos)
         self.reiniciar()
-        pygame.display.set_caption("Leyendas de la Cripta - Actividad 28")
+        pygame.display.set_caption("Leyendas de la Cripta - Actividad 29")
 
     def manejar_eventos(self, eventos: List[pygame.event.Event]) -> None:
         for evento in eventos:
@@ -58,11 +60,17 @@ class EscenaNivel1Fisicas(EscenaBase):
                 self.jugador.ataque.iniciar()
 
     def actualizar(self, dt: float) -> None:
+        if not self.jugador.salud.esta_vivo():
+            return
         self.jugador.actualizar(dt, self.solidos)
         self.enemigo.actualizar(dt, self.solidos)
         self.jugador.ataque.impactar(
             self.jugador.attackbox, self.enemigo.hurtbox, self.enemigo.salud
         )
+        if self.enemigo.salud.esta_vivo():
+            self.enemigo.ataque.impactar(
+                self.enemigo.attackbox, self.jugador.hurtbox, self.jugador.salud
+            )
         self.jugador.ataque.actualizar(dt)
 
     def dibujar(self, pantalla: pygame.Surface) -> None:
@@ -71,13 +79,17 @@ class EscenaNivel1Fisicas(EscenaBase):
         pygame.draw.rect(pantalla, (140, 107, 64), self.muro)
         pantalla.blit(self.sprite, self.jugador.hitbox)
         pygame.draw.rect(pantalla, COLOR_RESALTE, self.jugador.hitbox, width=1)
+        if self.jugador.salud.temporizador_invulnerable > 0:
+            pygame.draw.rect(pantalla, (255, 83, 78), self.jugador.hurtbox, width=3)
         if self.enemigo.salud.esta_vivo():
             pantalla.blit(self.sprite_enemigo, self.enemigo.hitbox)
             if self.enemigo.salud.temporizador_invulnerable > 0:
                 pygame.draw.rect(pantalla, (255, 83, 78), self.enemigo.hurtbox, width=3)
         if self.jugador.attackbox is not None:
             pygame.draw.rect(pantalla, (105, 219, 242), self.jugador.attackbox, width=2)
-        titulo = FUENTE_HUD.render("Actividad 28 — Combate", True, COLOR_RESALTE)
+        if self.enemigo.salud.esta_vivo() and self.enemigo.attackbox is not None:
+            pygame.draw.rect(pantalla, (255, 113, 89), self.enemigo.attackbox, width=2)
+        titulo = FUENTE_HUD.render("Actividad 29 — IA enemiga", True, COLOR_RESALTE)
         controles = FUENTE_INFO.render(
             "A/D o flechas para mover  |  Espacio para atacar  |  R para reiniciar  |  ESC para volver",
             True,
