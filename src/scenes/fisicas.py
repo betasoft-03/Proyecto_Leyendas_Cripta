@@ -12,6 +12,7 @@ from src.config import (
     resolver_ruta,
 )
 from src.entities.entidades import EnemigoFisico, JugadorFisico
+from src.interfaz import GestorUI
 from src.scenes.base import EscenaBase
 
 
@@ -34,6 +35,7 @@ class EscenaNivel1Fisicas(EscenaBase):
             pygame.Rect(-1, 0, 1, SCREEN_HEIGHT),
             pygame.Rect(SCREEN_WIDTH, 0, 1, SCREEN_HEIGHT),
         ]
+        self.interfaz = GestorUI()
         self.reiniciar()
 
     def reiniciar(self) -> None:
@@ -45,7 +47,7 @@ class EscenaNivel1Fisicas(EscenaBase):
     def al_entrar(self, **datos: Any) -> None:
         super().al_entrar(**datos)
         self.reiniciar()
-        pygame.display.set_caption("Leyendas de la Cripta - Actividad 29")
+        pygame.display.set_caption("Leyendas de la Cripta - Combate")
 
     def manejar_eventos(self, eventos: List[pygame.event.Event]) -> None:
         for evento in eventos:
@@ -89,17 +91,19 @@ class EscenaNivel1Fisicas(EscenaBase):
             pygame.draw.rect(pantalla, (105, 219, 242), self.jugador.attackbox, width=2)
         if self.enemigo.salud.esta_vivo() and self.enemigo.attackbox is not None:
             pygame.draw.rect(pantalla, (255, 113, 89), self.enemigo.attackbox, width=2)
-        titulo = FUENTE_HUD.render("Actividad 29 — IA enemiga", True, COLOR_RESALTE)
+        titulo = FUENTE_HUD.render("Leyendas de la Cripta — Combate", True, COLOR_RESALTE)
         controles = FUENTE_INFO.render(
             "A/D o flechas para mover  |  Espacio para atacar  |  R para reiniciar  |  ESC para volver",
             True,
             COLOR_TEXTO,
         )
-        vida = FUENTE_INFO.render(
-            f"Jugador: {self.jugador.salud.vida} PV   Enemigo: {self.enemigo.salud.vida} PV",
-            True,
-            COLOR_TEXTO,
-        )
         pantalla.blit(titulo, (24, 20))
         pantalla.blit(controles, (24, 48))
-        pantalla.blit(vida, (24, 72))
+        self.interfaz.dibujar_barra_salud(
+            pantalla, pygame.Rect(24, 96, 212, 16),
+            self.jugador.salud.vida, self.jugador.salud.vida_maxima, "Jugador", (83, 205, 133),
+        )
+        self.interfaz.dibujar_barra_salud(
+            pantalla, pygame.Rect(SCREEN_WIDTH - 236, 96, 212, 16),
+            self.enemigo.salud.vida, self.enemigo.salud.vida_maxima, "Enemigo", (230, 105, 89),
+        )
