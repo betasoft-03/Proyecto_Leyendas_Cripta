@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from math import dist
 
 import pygame
 
@@ -149,11 +150,79 @@ class JugadorFisico(EntidadBase):
 
 class EnemigoFisico(EntidadBase):
     TAMANO = (52, 52)
+    RANGO_VISION = 300.0
+    RANGO_ATAQUE = 50.0
+    VELOCIDAD_PATRULLA = 65.0
+    VELOCIDAD_PERSECUCION = 145.0
 
-    def __init__(self, x: float, y: float) -> None:
+    def __init__(self, x: float, y: float, jugador: JugadorFisico) -> None:
         super().__init__(x, y, *self.TAMANO)
+        self.jugador = jugador
         self.salud = ComponenteSalud(50)
         self.hurtbox = self.hitbox.copy()
+        self.attackbox: pygame.Rect | None = None
+        self.ataque = CajaAtaque(25, recarga=2.0)
+        self.direccion = 1
+        self.direccion_patrulla = 1
+        self.limites_patrulla = (x - 90, x + 50)
+        self.estado = "PATRULLA"
+        self.comportamientos = {
+            "PATRULLA": self.patrullar,
+            "PERSECUCION": self.perseguir,
+            "ATAQUE": self.atacar,
+        }
+
+    @property
+    def cooldown_ataque(self) -> float:
+        return self.ataque.recarga_restante
 
     def actualizar(self, dt: float, solidos: Sequence[pygame.Rect]) -> None:
         self.salud.actualizar(dt)
+        self.ataque.actualizar(dt)
+        self.attackbox = None
+        if not self.salud.esta_vivo():
+            return
+
+        distancia = dist(self.hitbox.center, self.jugador.hitbox.center)
+        self.comportamientos[self.estado](distancia)
+        self.vy += JugadorFisico.GRAVEDAD * dt
+        self.mover_con_colisiones(dt, solidos)
+        self.hurtbox.center = self.hitbox.center
+        self.attackbox = self.ataque.rectangulo(self.hitbox, self.direccion)
+
+    def patrullar(self, distancia: float) -> None:
+        if distancia <= self.RANGO_VISION:
+            self.estado = "PERSECUCION"
+            return
+        izquierda, derecha = self.limites_patrulla
+        if self.x <= izquierda:
+            self.direccion_patrulla = 1
+        elif self.x >= derecha:
+            self.direccion_patrulla = -1
+        self.direccion = self.direccion_patrulla
+        self.vx = self.direccion * self.VELOCIDAD_PATRULLA
+
+    def perseguir(self, distancia: float) -> None:
+        if distancia > self.RANGO_VISION:
+            self.vx = 0.0
+            self.estado = "PATRULLA"
+            return
+        if distancia <= self.RANGO_ATAQUE:
+            self.vx = 0.0
+            if self.cooldown_ataque <= 0.0:
+                self.estado = "ATAQUE"
+            return
+        diferencia_x = self.jugador.hitbox.centerx - self.hitbox.centerx
+        if diferencia_x != 0:
+            self.direccion = 1 if diferencia_x > 0 else -1
+        self.vx = self.direccion * self.VELOCIDAD_PERSECUCION if diferencia_x else 0.0
+
+    def atacar(self, distancia: float) -> None:
+        if distancia > self.RANGO_ATAQUE:
+            self.estado = "PERSECUCION"
+            return
+        diferencia_x = self.jugador.hitbox.centerx - self.hitbox.centerx
+        if diferencia_x != 0:
+            self.direccion = 1 if diferencia_x > 0 else -1
+        self.ataque.iniciar()
+        self.estado = "PERSECUCION"
