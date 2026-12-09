@@ -9,20 +9,22 @@ from src.config import (
     FUENTE_INFO,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
+    resolver_ruta,
 )
-from src.entities.entidades import JugadorFisico
+from src.entities.entidades import EnemigoFisico, JugadorFisico
 from src.scenes.base import EscenaBase
 
 
 class EscenaNivel1Fisicas(EscenaBase):
-    """Variante lateral del nivel 1 para practicar gravedad y colisiones."""
+    """Variante lateral del nivel 1 con físicas y combate."""
 
     INICIO = (80.0, 120.0)
 
     def __init__(self, gestor: Any) -> None:
         super().__init__(gestor)
-        self.jugador = JugadorFisico(*self.INICIO)
-        self.sprite = pygame.transform.smoothscale(gestor.jugador.imagen, self.jugador.TAMANO)
+        self.sprite = pygame.transform.smoothscale(gestor.jugador.imagen, JugadorFisico.TAMANO)
+        imagen_enemigo = pygame.image.load(resolver_ruta("assets/enemigo.png")).convert_alpha()
+        self.sprite_enemigo = pygame.transform.smoothscale(imagen_enemigo, EnemigoFisico.TAMANO)
         suelo_y = SCREEN_HEIGHT - 60
         self.suelo = pygame.Rect(0, suelo_y, SCREEN_WIDTH, 60)
         self.muro = pygame.Rect(SCREEN_WIDTH // 2, suelo_y - 160, 48, 160)
@@ -32,11 +34,16 @@ class EscenaNivel1Fisicas(EscenaBase):
             pygame.Rect(-1, 0, 1, SCREEN_HEIGHT),
             pygame.Rect(SCREEN_WIDTH, 0, 1, SCREEN_HEIGHT),
         ]
+        self.reiniciar()
+
+    def reiniciar(self) -> None:
+        self.jugador = JugadorFisico(*self.INICIO)
+        self.enemigo = EnemigoFisico(285.0, self.suelo.top - EnemigoFisico.TAMANO[1])
 
     def al_entrar(self, **datos: Any) -> None:
         super().al_entrar(**datos)
-        self.jugador = JugadorFisico(*self.INICIO)
-        pygame.display.set_caption("Leyendas de la Cripta - Actividad 27")
+        self.reiniciar()
+        pygame.display.set_caption("Leyendas de la Cripta - Actividad 28")
 
     def manejar_eventos(self, eventos: List[pygame.event.Event]) -> None:
         for evento in eventos:
@@ -46,10 +53,17 @@ class EscenaNivel1Fisicas(EscenaBase):
                 self.gestor.cambiar_escena("MENU", **self.datos_entrada)
                 return
             if evento.key == pygame.K_r:
-                self.jugador = JugadorFisico(*self.INICIO)
+                self.reiniciar()
+            if evento.key == pygame.K_SPACE:
+                self.jugador.ataque.iniciar()
 
     def actualizar(self, dt: float) -> None:
         self.jugador.actualizar(dt, self.solidos)
+        self.enemigo.actualizar(dt, self.solidos)
+        self.jugador.ataque.impactar(
+            self.jugador.attackbox, self.enemigo.hurtbox, self.enemigo.salud
+        )
+        self.jugador.ataque.actualizar(dt)
 
     def dibujar(self, pantalla: pygame.Surface) -> None:
         pantalla.fill((20, 22, 31))
@@ -57,11 +71,23 @@ class EscenaNivel1Fisicas(EscenaBase):
         pygame.draw.rect(pantalla, (140, 107, 64), self.muro)
         pantalla.blit(self.sprite, self.jugador.hitbox)
         pygame.draw.rect(pantalla, COLOR_RESALTE, self.jugador.hitbox, width=1)
-        titulo = FUENTE_HUD.render("Actividad 27 — Gravedad y colisiones", True, COLOR_RESALTE)
+        if self.enemigo.salud.esta_vivo():
+            pantalla.blit(self.sprite_enemigo, self.enemigo.hitbox)
+            if self.enemigo.salud.temporizador_invulnerable > 0:
+                pygame.draw.rect(pantalla, (255, 83, 78), self.enemigo.hurtbox, width=3)
+        if self.jugador.attackbox is not None:
+            pygame.draw.rect(pantalla, (105, 219, 242), self.jugador.attackbox, width=2)
+        titulo = FUENTE_HUD.render("Actividad 28 — Combate", True, COLOR_RESALTE)
         controles = FUENTE_INFO.render(
-            "Flechas o A/D para mover  |  R para reiniciar  |  ESC para volver",
+            "A/D o flechas para mover  |  Espacio para atacar  |  R para reiniciar  |  ESC para volver",
+            True,
+            COLOR_TEXTO,
+        )
+        vida = FUENTE_INFO.render(
+            f"Jugador: {self.jugador.salud.vida} PV   Enemigo: {self.enemigo.salud.vida} PV",
             True,
             COLOR_TEXTO,
         )
         pantalla.blit(titulo, (24, 20))
         pantalla.blit(controles, (24, 48))
+        pantalla.blit(vida, (24, 72))
