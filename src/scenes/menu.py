@@ -49,6 +49,9 @@ class EscenaMenu(EscenaBase):
                         puntaje=0,
                         vida=100,
                     )
+                elif evento.key == pygame.K_F2:
+                    self.gestor.cambiar_escena("NIVEL_1_FISICAS", **self.datos_entrada)
+                    return
                 elif evento.key == pygame.K_ESCAPE and hasattr(self.gestor, "running"):
                     self.gestor.running = False
 
@@ -93,6 +96,9 @@ class EscenaMenu(EscenaBase):
         )
         accion = FUENTE_HUD.render(self.TEXTO_ACCION, True, color_accion)
         pantalla.blit(accion, (SCREEN_WIDTH // 2 - accion.get_width() // 2, 340))
+
+        fisicas = FUENTE_INFO.render("[F2] Práctica de físicas y colisiones", True, COLOR_TEXTO)
+        pantalla.blit(fisicas, (SCREEN_WIDTH // 2 - fisicas.get_width() // 2, 385))
 
         # Controles de ayuda en la parte inferior
         ayuda = FUENTE_INFO.render(
