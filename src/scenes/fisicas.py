@@ -2,6 +2,7 @@ from typing import Any, List
 
 import pygame
 
+from src.audio import GestorAudio
 from src.config import (
     COLOR_RESALTE,
     COLOR_TEXTO,
@@ -13,6 +14,7 @@ from src.config import (
 )
 from src.entities.entidades import EnemigoFisico, JugadorFisico
 from src.interfaz import GestorUI
+from src.particulas import EmisorParticulas
 from src.scenes.base import EscenaBase
 
 
@@ -36,9 +38,12 @@ class EscenaNivel1Fisicas(EscenaBase):
             pygame.Rect(SCREEN_WIDTH, 0, 1, SCREEN_HEIGHT),
         ]
         self.interfaz = GestorUI()
+        self.audio = GestorAudio()
+        self.particulas = EmisorParticulas((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.reiniciar()
 
     def reiniciar(self) -> None:
+        self.particulas.limpiar()
         self.jugador = JugadorFisico(*self.INICIO)
         self.enemigo = EnemigoFisico(
             285.0, self.suelo.top - EnemigoFisico.TAMANO[1], self.jugador
@@ -48,6 +53,10 @@ class EscenaNivel1Fisicas(EscenaBase):
         super().al_entrar(**datos)
         self.reiniciar()
         pygame.display.set_caption("Leyendas de la Cripta - Combate")
+        self.audio.reproducir_musica(resolver_ruta("assets/ambiente.wav"))
+
+    def al_salir(self) -> None:
+        self.audio.detener_musica()
 
     def manejar_eventos(self, eventos: List[pygame.event.Event]) -> None:
         for evento in eventos:
@@ -62,17 +71,25 @@ class EscenaNivel1Fisicas(EscenaBase):
                 self.jugador.ataque.iniciar()
 
     def actualizar(self, dt: float) -> None:
-        if not self.jugador.salud.esta_vivo():
-            return
+        self.particulas.actualizar(dt)
         self.jugador.actualizar(dt, self.solidos)
         self.enemigo.actualizar(dt, self.solidos)
-        self.jugador.ataque.impactar(
+        impacto = self.jugador.ataque.impactar(
             self.jugador.attackbox, self.enemigo.hurtbox, self.enemigo.salud
         )
+        gestor_escenas = self.gestor.gestor_escenas
+        if impacto and not self.enemigo.salud.esta_vivo():
+            self.audio.reproducir_efecto(resolver_ruta("assets/explosion.wav"))
+            self.particulas.emitir(self.enemigo.hitbox.center, 15)
+            gestor_escenas.tiempo_hitstop = 0.1
         if self.enemigo.salud.esta_vivo():
             self.enemigo.ataque.impactar(
                 self.enemigo.attackbox, self.jugador.hurtbox, self.jugador.salud
             )
+            if not self.jugador.salud.esta_vivo():
+                gestor_escenas.iniciar_fundido(
+                    "GAME_OVER", nivel_origen=1, escena_origen="NIVEL_1_FISICAS", vida=0
+                )
         self.jugador.ataque.actualizar(dt)
 
     def dibujar(self, pantalla: pygame.Surface) -> None:
@@ -91,6 +108,7 @@ class EscenaNivel1Fisicas(EscenaBase):
             pygame.draw.rect(pantalla, (105, 219, 242), self.jugador.attackbox, width=2)
         if self.enemigo.salud.esta_vivo() and self.enemigo.attackbox is not None:
             pygame.draw.rect(pantalla, (255, 113, 89), self.enemigo.attackbox, width=2)
+        self.particulas.dibujar(pantalla)
         titulo = FUENTE_HUD.render("Leyendas de la Cripta — Combate", True, COLOR_RESALTE)
         controles = FUENTE_INFO.render(
             "A/D o flechas para mover  |  Espacio para atacar  |  R para reiniciar  |  ESC para volver",
