@@ -1,4 +1,5 @@
 import os
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 import pygame
 
@@ -12,17 +13,31 @@ from src.scenes.levels import EscenaNivel1, EscenaNivel2
 from src.scenes.screens import EscenaGameOver, EscenaVictoria
 
 
+@dataclass
+class Fundido:
+    destino: str
+    datos: Dict[str, Any]
+    tiempo: float = 0.0
+
+
 class GestorEscenas:
     """
     Máquina de Estados Finitos (Scene Manager) encargada exclusivamente del registro,
     transición y delegación polimórfica entre escenas del videojuego.
     """
 
+    DURACION_FUNDIDO = 0.45
+
     def __init__(self, escenas: Optional[Dict[str, EscenaBase]] = None) -> None:
         self.escenas: Dict[str, EscenaBase] = {}
         self.escena_actual: Optional[EscenaBase] = None
         self.nombre_escena_actual: Optional[str] = None
         self.ultimo_contexto: Dict[str, Any] = {}
+        self.tiempo_hitstop = 0.0
+        self.fundido: Optional[Fundido] = None
+        self.opacidad_fundido = 0
+        self.capa_fundido = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        self.capa_fundido.fill((0, 0, 0))
 
         if escenas:
             for nombre, escena in escenas.items():
@@ -55,15 +70,33 @@ class GestorEscenas:
         self.escena_actual = self.escenas[nombre_escena]
         self.nombre_escena_actual = nombre_escena
         self.ultimo_contexto = dict(kwargs)
+        self.tiempo_hitstop = 0.0
+        self.fundido = None
+        self.opacidad_fundido = 0
         self.escena_actual.al_entrar(**kwargs)
+
+    def iniciar_fundido(self, destino: str, **datos: Any) -> None:
+        self.fundido = Fundido(destino, datos)
 
     def manejar_eventos(self, eventos: List[pygame.event.Event]) -> None:
         """Delega el manejo de eventos a la escena activa."""
-        if self.escena_actual is not None:
+        if self.escena_actual is not None and self.fundido is None:
             self.escena_actual.manejar_eventos(eventos)
 
     def actualizar(self, dt: float) -> None:
         """Delega la actualización lógica a la escena activa usando delta time."""
+        if self.fundido is not None:
+            fundido = self.fundido
+            fundido.tiempo += dt
+            fraccion = min(1.0, fundido.tiempo / self.DURACION_FUNDIDO)
+            if fraccion == 1.0:
+                self.cambiar_escena(fundido.destino, **fundido.datos)
+            self.opacidad_fundido = round(255 * fraccion)
+            return
+        self.opacidad_fundido = 0
+        if self.tiempo_hitstop > 0:
+            self.tiempo_hitstop = max(0.0, self.tiempo_hitstop - dt)
+            return
         if self.escena_actual is not None:
             self.escena_actual.actualizar(dt)
 
@@ -71,6 +104,9 @@ class GestorEscenas:
         """Delega el renderizado a la escena activa."""
         if self.escena_actual is not None:
             self.escena_actual.dibujar(pantalla)
+        if self.opacidad_fundido > 0:
+            self.capa_fundido.set_alpha(self.opacidad_fundido)
+            pantalla.blit(self.capa_fundido, (0, 0))
 
 
 class GestorJuego:
